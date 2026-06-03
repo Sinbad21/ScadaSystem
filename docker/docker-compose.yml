@@ -1,0 +1,73 @@
+# SCADA Platform — Phase 0 stack.
+# Brings up PostgreSQL+TimescaleDB, Redis, the FastAPI backend (runs Alembic
+# migrations on start, creating the hypertable + retention/compression policies)
+# and the React frontend served by nginx.
+#
+#   cd docker && docker compose up --build
+#   frontend → http://localhost:3000     backend docs → http://localhost:8000/docs
+
+name: scada-platform
+
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: scada
+      POSTGRES_PASSWORD: scada
+      POSTGRES_DB: scada
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scada -d scada"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+asyncpg://scada:scada@db:5432/scada
+      REDIS_URL: redis://redis:6379/0
+      # Override in a real deployment. Must be >= 32 bytes for HS256.
+      JWT_SECRET: change-me-in-production-please-0123456789
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        # Baked at build time: the browser (on the host) calls the backend here.
+        VITE_API_BASE: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  pgdata:

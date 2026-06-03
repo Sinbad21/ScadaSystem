@@ -1,0 +1,26 @@
+# --- Phase 0 core dependencies ---------------------------------------------
+# Web framework + ASGI server
+fastapi>=0.111,<1.0
+uvicorn[standard]>=0.30,<1.0
+
+# ORM + async PostgreSQL driver + migrations
+SQLAlchemy>=2.0.30,<2.1
+asyncpg>=0.29
+alembic>=1.13
+
+# Settings + validation
+pydantic>=2.7,<3.0
+pydantic-settings>=2.3
+email-validator>=2.1
+
+# Auth / security
+PyJWT>=2.8
+bcrypt>=4.1
+python-multipart>=0.0.9   # OAuth2 password form parsing
+
+# Redis (live cache + pub/sub fan-out)
+redis>=5.0
+
+# NOTE: PLC driver libraries (asyncua, python-snap7, pymodbus) are added in
+# Phase 1 — Phase 0 has no PLC logic, so they are intentionally not pulled in
+# yet (keeps the image lean and the build fast).
