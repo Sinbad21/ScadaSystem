@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -46,29 +46,31 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=720)  # 12h
 
     # --- CORS ------------------------------------------------------------
-    cors_origins: list[str] = Field(
-        default=[
-            "http://localhost:3000",
-            "http://localhost:5173",
-            "http://127.0.0.1:3000",
-            "http://127.0.0.1:5173",
-        ]
+    # Stored as a plain string (comma-separated, or a JSON array) and parsed via
+    # ``cors_origins_list``. Keeping it a ``str`` avoids pydantic-settings'
+    # automatic JSON-decoding of complex env vars, so "a,b,c" just works.
+    cors_origins: str = Field(
+        default=(
+            "http://localhost:3000,http://localhost:5173,"
+            "http://127.0.0.1:3000,http://127.0.0.1:5173"
+        )
     )
 
     # --- Storico / TimescaleDB policy defaults (configurable per project) -
     history_compress_after_days: int = Field(default=7)
     history_retention_months: int = Field(default=12)
 
-    @field_validator("cors_origins", mode="before")
-    @classmethod
-    def _split_cors(cls, value: object) -> object:
-        """Allow CORS_ORIGINS to be a comma-separated string in env files."""
-        if isinstance(value, str):
-            stripped = value.strip()
-            if stripped.startswith("["):
-                return value  # let pydantic parse the JSON list
-            return [item.strip() for item in stripped.split(",") if item.strip()]
-        return value
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Parse CORS_ORIGINS (comma-separated or JSON array) into a list."""
+        raw = self.cors_origins.strip()
+        if not raw:
+            return []
+        if raw.startswith("["):
+            import json
+
+            return list(json.loads(raw))
+        return [item.strip() for item in raw.split(",") if item.strip()]
 
     @property
     def is_sqlite(self) -> bool:
