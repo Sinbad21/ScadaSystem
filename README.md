@@ -5,13 +5,17 @@ first, plus Siemens S7comm and Modbus), with declarative configuration, a
 historian and an integrated AI assistant. Target sector for the first release:
 water/wastewater treatment; architecture stays general-purpose.
 
-> **Status: Phase 0 — scaffolding & data model.**
-> This is the foundation only: monorepo layout, the full PostgreSQL/SQLAlchemy
-> data model, Alembic migrations (with the TimescaleDB hypertable + compression/
+> **Status: Phase 0 done · Phase 1a (OPC UA driver) done.**
+> Phase 0 foundation: monorepo layout, the full PostgreSQL/SQLAlchemy data
+> model, Alembic migrations (with the TimescaleDB hypertable + compression/
 > retention policies), JWT auth with **per-project RBAC**, a health-check API,
 > the JSON-contract validators (§1–8), and a `docker-compose` that brings the
-> whole stack up. **No PLC logic yet** — drivers, the runtime engine, the editor
-> and the AI arrive in later phases.
+> whole stack up.
+> Phase 1a adds the **driver layer**: the abstract `BaseDriver`, a
+> `DriverFactory`, and the **OPC UA driver** (`asyncua`) with subscriptions,
+> server quality/timestamp, type-correct writes and address-space browse —
+> verified end-to-end against a real in-process OPC UA test server. The driver
+> is not yet wired into the running app (that is the runtime engine, Phase 2).
 
 ---
 
@@ -43,9 +47,10 @@ backend/    FastAPI + SQLAlchemy (async). Models, schemas, JSON-contract
                 TagValue (TimescaleDB hypertable)
   app/schemas   API schemas + contracts/ (scada-json-contracts §1–8 validators)
   app/api       health, auth, projects (per-project RBAC dependency)
-  app/drivers   (Phase 1)   app/runtime (Phase 2)   app/ai (Phase 5)
+  app/drivers   BaseDriver + DriverFactory + OPC UA driver (Phase 1a);
+                S7comm/Modbus = 1b/1c   ·   app/runtime (Phase 2)   app/ai (Phase 5)
   alembic/      initial migration + Timescale hypertable/policies
-  tests/        health, auth, RBAC, models, JSON contracts
+  tests/        health, auth, RBAC, models, JSON contracts, OPC UA driver
 frontend/   React + TypeScript + Vite. Phase 0 shows real backend health.
   src/editor (Phase 3)  src/runtime (Phase 2/3)  src/components (Phase 4)
 docker/     docker-compose.yml (db+timescale, redis, backend, frontend)
@@ -124,7 +129,8 @@ follow `scada-json-contracts.md` so nothing downstream invents field names.
 
 ## What's intentionally NOT here yet
 
-PLC drivers (Phase 1), runtime engine + WebSocket (Phase 2), Konva editor
-(Phase 3), object library (Phase 4), AI (Phase 5), local `.exe` export (Phase 6),
-simulation driver (Phase 7), advanced alarms/UDT/faceplates/reporting (Phase 8+).
-Phase 0 is the verified foundation they build on.
+S7comm & Modbus drivers (Phase 1b/1c), runtime engine + WebSocket (Phase 2),
+Konva editor (Phase 3), object library (Phase 4), AI (Phase 5), local `.exe`
+export (Phase 6), simulation driver (Phase 7), advanced alarms/UDT/faceplates/
+reporting (Phase 8+). The OPC UA driver exists and is tested, but is wired into
+the live system in Phase 2.

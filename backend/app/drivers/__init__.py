@@ -1,7 +1,33 @@
-"""PLC driver layer — Phase 1.
+"""PLC driver layer (Fase 1).
 
-The abstract ``BaseDriver`` (OPC UA subscription / S7 / Modbus / simulation) and
-the ``DriverFactory`` are implemented in Phase 1. Phase 0 deliberately contains
-no PLC logic — only the data-model foundations. This package is a placeholder so
-the monorepo layout matches the master prompt's structure.
+The abstract ``BaseDriver`` plus a ``DriverFactory`` make the platform
+multi-PLC: the runtime talks only to ``BaseDriver``. Phase 1a implements the
+OPC UA driver (with subscriptions); S7comm (1b), Modbus (1c) and the simulation
+driver (7) plug in through the same factory.
 """
+
+from app.drivers.base import BaseDriver, OnChange, Quality, TagSpec, TagValue
+from app.drivers.exceptions import (
+    DriverConnectionError,
+    DriverError,
+    DriverNotConnected,
+    DriverReadError,
+    DriverWriteError,
+)
+from app.drivers.factory import create_driver
+from app.drivers.opcua import OpcUaDriver
+
+__all__ = [
+    "BaseDriver",
+    "DriverConnectionError",
+    "DriverError",
+    "DriverNotConnected",
+    "DriverReadError",
+    "DriverWriteError",
+    "OnChange",
+    "OpcUaDriver",
+    "Quality",
+    "TagSpec",
+    "TagValue",
+    "create_driver",
+]

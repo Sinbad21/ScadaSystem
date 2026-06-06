@@ -21,6 +21,9 @@ python-multipart>=0.0.9   # OAuth2 password form parsing
 # Redis (live cache + pub/sub fan-out)
 redis>=5.0
 
-# NOTE: PLC driver libraries (asyncua, python-snap7, pymodbus) are added in
-# Phase 1 — Phase 0 has no PLC logic, so they are intentionally not pulled in
-# yet (keeps the image lean and the build fast).
+# --- Phase 1 driver libraries ----------------------------------------------
+# OPC UA client + integrated test server (pure Python). Priority protocol.
+asyncua>=1.1
+
+# NOTE: S7comm (python-snap7, needs the native snap7 lib) and Modbus (pymodbus)
+# arrive with phases 1b / 1c.
