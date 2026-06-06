@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     env: str = Field(default="development", description="development | production")
     debug: bool = Field(default=True)
 
+    # Start the runtime engine (connection manager) on app startup. Disabled in
+    # tests, which construct/inject their own engine.
+    runtime_autostart: bool = Field(default=True)
+
     # --- Database --------------------------------------------------------
     # Async SQLAlchemy URL. Server/cloud → PostgreSQL+TimescaleDB (asyncpg);
     # tests / local runtime → SQLite (aiosqlite). Override via env in compose.

@@ -1,96 +1,200 @@
 import { useEffect, useState } from "react";
-import { API_BASE, fetchHealth, type HealthStatus } from "./api/client";
+import {
+  API_BASE,
+  type HealthStatus,
+  type Project,
+  createProject,
+  fetchHealth,
+  getToken,
+  listProjects,
+  login,
+  register,
+  seedSimulation,
+  setToken,
+} from "./api/client";
+import LiveMonitor from "./runtime/LiveMonitor";
 
-type Probe =
-  | { state: "loading" }
-  | { state: "ok"; health: HealthStatus }
-  | { state: "error"; message: string };
+const DEMO_NAME = "Demo depurazione";
 
-function Dot({ up }: { up: boolean }) {
+function HealthLine() {
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    const run = () =>
+      fetchHealth()
+        .then((h) => {
+          setHealth(h);
+          setDown(false);
+        })
+        .catch(() => setDown(true));
+    run();
+    const id = setInterval(run, 5000);
+    return () => clearInterval(id);
+  }, []);
+  if (down) return <span className="error small">backend non raggiungibile ({API_BASE})</span>;
+  if (!health) return <span className="muted small">…</span>;
   return (
-    <span
-      style={{
-        display: "inline-block",
-        width: 10,
-        height: 10,
-        borderRadius: "50%",
-        marginRight: 8,
-        background: up ? "#22c55e" : "#ef4444",
-      }}
-    />
+    <span className="muted small">
+      backend {health.status} · db {health.components.database} · redis{" "}
+      {health.components.redis}
+    </span>
+  );
+}
+
+function LoginView({ onAuthed }: { onAuthed: () => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(mode: "login" | "register") {
+    setBusy(true);
+    setErr(null);
+    try {
+      if (mode === "register") await register(email, password);
+      await login(email, password);
+      onAuthed();
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Accedi</h2>
+      <div className="form">
+        <input
+          type="email"
+          placeholder="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <input
+          type="password"
+          placeholder="password (min 8 caratteri)"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <div className="row">
+          <button disabled={busy} onClick={() => submit("login")}>
+            Accedi
+          </button>
+          <button disabled={busy} className="secondary" onClick={() => submit("register")}>
+            Registrati
+          </button>
+        </div>
+        {err && <p className="error">{err}</p>}
+        <p className="muted small">
+          Il primo utente registrato diventa amministratore della piattaforma.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function ProjectsView({
+  onOpen,
+  onLogout,
+}: {
+  onOpen: (p: Project) => void;
+  onLogout: () => void;
+}) {
+  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function refresh() {
+    try {
+      setProjects(await listProjects());
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  async function startDemo() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const existing = await listProjects();
+      const project =
+        existing.find((p) => p.name === DEMO_NAME) ?? (await createProject(DEMO_NAME));
+      await seedSimulation(project.id);
+      onOpen(project);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="row between">
+        <h2>Progetti</h2>
+        <button className="link" onClick={onLogout}>
+          esci
+        </button>
+      </div>
+      <button disabled={busy} onClick={startDemo}>
+        ▶ Avvia demo simulazione
+      </button>
+      {err && <p className="error">{err}</p>}
+      {projects && projects.length > 0 && (
+        <ul className="projects">
+          {projects.map((p) => (
+            <li key={p.id}>
+              <span>{p.name}</span>
+              <button className="secondary" onClick={() => onOpen(p)}>
+                Apri
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {projects && projects.length === 0 && (
+        <p className="muted small">Nessun progetto: avvia la demo per crearne uno.</p>
+      )}
+    </section>
   );
 }
 
 export default function App() {
-  const [probe, setProbe] = useState<Probe>({ state: "loading" });
+  const [authed, setAuthed] = useState<boolean>(Boolean(getToken()));
+  const [project, setProject] = useState<Project | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    const run = () =>
-      fetchHealth()
-        .then((health) => !cancelled && setProbe({ state: "ok", health }))
-        .catch(
-          (err: unknown) =>
-            !cancelled &&
-            setProbe({
-              state: "error",
-              message: err instanceof Error ? err.message : String(err),
-            }),
-        );
-    run();
-    const id = setInterval(run, 5000);
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-    };
-  }, []);
+  function logout() {
+    setToken(null);
+    setProject(null);
+    setAuthed(false);
+  }
 
   return (
     <main className="app">
       <header>
         <h1>SCADA Platform</h1>
-        <span className="badge">Fase 0 — scaffolding &amp; modello dati</span>
+        <span className="badge">Fase 2 · runtime + simulazione</span>
+        <span className="spacer" />
+        <HealthLine />
       </header>
 
-      <section className="card">
-        <h2>Stato backend</h2>
-        {/* No mockup data: this reflects a real probe of {API_BASE}/health.
-            On failure we say "non raggiungibile" rather than invent a value. */}
-        {probe.state === "loading" && <p>Controllo in corso…</p>}
-
-        {probe.state === "error" && (
-          <p className="error">
-            Backend non raggiungibile su <code>{API_BASE}</code> — {probe.message}
-          </p>
-        )}
-
-        {probe.state === "ok" && (
-          <ul className="components">
-            <li>
-              <strong>status:</strong> {probe.health.status} (v
-              {probe.health.version})
-            </li>
-            <li>
-              <Dot up={probe.health.components.database === "up"} />
-              database: {probe.health.components.database}
-            </li>
-            <li>
-              <Dot up={probe.health.components.redis === "up"} />
-              redis: {probe.health.components.redis}
-            </li>
-          </ul>
-        )}
-      </section>
+      {!authed && <LoginView onAuthed={() => setAuthed(true)} />}
+      {authed && !project && (
+        <ProjectsView onOpen={setProject} onLogout={logout} />
+      )}
+      {authed && project && (
+        <section className="card">
+          <LiveMonitor project={project} onBack={() => setProject(null)} />
+        </section>
+      )}
 
       <footer>
-        <p>
-          API base: <code>{API_BASE}</code> · docs:{" "}
-          <a href={`${API_BASE}/docs`} target="_blank" rel="noreferrer">
-            {API_BASE}/docs
-          </a>
-        </p>
-        <p className="muted">
-          Editor (Konva) e runtime SCADA arrivano nelle fasi successive.
+        <p className="muted small">
+          docs: <a href={`${API_BASE}/docs`} target="_blank" rel="noreferrer">{API_BASE}/docs</a>
         </p>
       </footer>
     </main>

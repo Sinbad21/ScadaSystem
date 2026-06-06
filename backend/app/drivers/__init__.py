@@ -16,6 +16,7 @@ from app.drivers.exceptions import (
 )
 from app.drivers.factory import create_driver
 from app.drivers.opcua import OpcUaDriver
+from app.drivers.simulation import SimulationDriver
 
 __all__ = [
     "BaseDriver",
@@ -27,6 +28,7 @@ __all__ = [
     "OnChange",
     "OpcUaDriver",
     "Quality",
+    "SimulationDriver",
     "TagSpec",
     "TagValue",
     "create_driver",

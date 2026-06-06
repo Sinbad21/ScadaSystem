@@ -15,13 +15,23 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
+from app.core.database import SessionLocal, get_db
 from app.core.security import decode_token
 from app.models.enums import ROLE_RANK, Role
 from app.models.project import ProjectMembership
 from app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+
+def get_session_factory():
+    """Return the async session factory (overridable in tests).
+
+    Used where a request needs short-lived sessions outside the normal ``get_db``
+    request lifecycle (e.g. the WebSocket endpoint, which only touches the DB at
+    auth time and must not hold a session for the whole connection).
+    """
+    return SessionLocal
 
 _CREDENTIALS_EXC = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,

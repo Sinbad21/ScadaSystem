@@ -7,23 +7,42 @@ phases — this is the scaffold they plug into.
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import health
+from app.api import health, ws
 from app.api.router import api_router
 from app.core.config import settings
+from app.core.database import SessionLocal
 from app.core.redis import close_redis
+from app.runtime.engine import RuntimeEngine, get_runtime, set_runtime
+from app.runtime.storage import build_storage
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Phase 0: nothing to warm up. The runtime engine (Phase 2) will start the
-    # PLC connection manager here.
+    # Start the runtime engine (connection manager): it connects enabled
+    # PlcConnections, subscribes/polls, and pushes values to the cache + bus.
+    if settings.runtime_autostart:
+        storage = await build_storage(SessionLocal)
+        engine = RuntimeEngine(storage, SessionLocal)
+        set_runtime(engine)
+        try:
+            await engine.start()
+            logger.info("runtime engine started")
+        except Exception:
+            logger.exception("runtime engine failed to start")
     yield
+    engine = get_runtime()
+    if engine is not None:
+        await engine.stop()
+        set_runtime(None)
     await close_redis()
 
 
@@ -44,6 +63,7 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(api_router)
+app.include_router(ws.router)
 
 
 @app.get("/", tags=["meta"])

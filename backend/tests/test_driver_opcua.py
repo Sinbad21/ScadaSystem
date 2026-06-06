@@ -177,7 +177,8 @@ def test_factory_creates_opcua():
 
 
 def test_factory_unimplemented_drivers_are_explicit():
-    for driver_type in ("s7comm", "modbus", "simulation"):
+    # simulation (Phase 7) and opcua (1a) are implemented; S7/Modbus are not yet.
+    for driver_type in ("s7comm", "modbus"):
         with pytest.raises(NotImplementedError):
             create_driver(driver_type, {})
 
