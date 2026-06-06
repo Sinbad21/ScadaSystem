@@ -16,7 +16,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-RUN chmod +x entrypoint.sh
+# Normalise line endings: repos cloned on Windows may store entrypoint.sh with
+# CRLF, which corrupts the shebang and makes the container exit 127. Strip the
+# carriage returns, then make it executable.
+RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
 
 EXPOSE 8000
 
